@@ -29,7 +29,6 @@ exports.getProducts = async (req, res, next) => {
       filter.type = "public";
     }
     const skip = (req.validatedQuery.page - 1) * req.validatedQuery.limit;
-    console.log(req.validatedQuery);
     const products = await Product.find(filter)
       .sort(sort)
       .skip(skip)

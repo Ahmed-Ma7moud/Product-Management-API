@@ -1,11 +1,14 @@
 const express = require("express");
 const productRoutes = require("./routes/productRoutes");
 const errorHandler = require("./middlewares/errorHandler");
-
+const helmet = require("helmet");
+const morgan = require("morgan");
 const app = express();
 
 // Global middlewares
-app.use(express.json());
+app.use(helmet());
+app.use(morgan("dev"));
+app.use(express.json({ limit: "1mb" }));
 
 // Home page
 app.get("/", (req, res) => {
