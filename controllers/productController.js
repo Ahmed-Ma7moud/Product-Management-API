@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
 const AppError = require("../utils/AppError");
+const {redisClient} = require("../config/redis");
+
 const {
   serializeProduct,
   serializeProducts,
@@ -244,9 +246,12 @@ exports.getProductStats = async (req, res, next) => {
       productsByType: [],
     };
 
+    redisClient.set("stats:admin", JSON.stringify(result) , 'EX', 300); 
+
     return res.status(200).json({
       success: true,
       message: "Statistics retrieved successfully",
+      resource: "database",
       data: result,
     });
   } catch (error) {
