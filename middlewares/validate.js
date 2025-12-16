@@ -1,14 +1,14 @@
 const AppError = require("../utils/AppError");
 
-const validate = (validatorFn, property) => {
+const validate = (schema, property) => {
   return (req, res, next) => {
-    const { error, value } = validatorFn(req[property], {
+    const { error, value } = schema.validate(req[property], {
       abortEarly: false,
       stripUnknown: true,
     });
 
     if (!error) {
-      req[property] = value;
+      req.validatedQuery = value;
       return next();
     }
 

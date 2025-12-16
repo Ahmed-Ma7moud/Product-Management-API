@@ -5,7 +5,7 @@ const {
   serializeProduct,
   serializeProducts,
 } = require("../utils/productSerialization");
-
+const { buildPaginationFilter } = require("../utils/paginationFilter");
 exports.createProduct = async (req, res, next) => {
   try {
     const product = await Product.create(req.body);
@@ -21,13 +21,36 @@ exports.createProduct = async (req, res, next) => {
 
 exports.getProducts = async (req, res, next) => {
   try {
-    const filter = req.userRole === "user" ? { type: "public" } : {};
-    const products = await Product.find(filter);
-
+    let filter = buildPaginationFilter(req.validatedQuery);
+    const sort = {
+      [req.validatedQuery.sort]: req.validatedQuery.order === "desc" ? -1 : 1,
+    };
+    if (req.userRole === "user") {
+      filter.type = "public";
+    }
+    const skip = (req.validatedQuery.page - 1) * req.validatedQuery.limit;
+    console.log(req.validatedQuery);
+    const products = await Product.find(filter)
+      .sort(sort)
+      .skip(skip)
+      .limit(req.validatedQuery.limit);
+    const totalItems = await Product.countDocuments(filter);
+    const totalPages = Math.ceil(totalItems / req.validatedQuery.limit);
+    const hasNextPage = req.validatedQuery.page < totalPages;
+    // we can make it req.validatedQuery.page > 1 && req.validatedQuery.page < totalPages tp handle empty pages scenario
+    const hasPreviousPage = req.validatedQuery.page > 1;
     res.status(200).json({
       success: true,
       message: "Products retrieved successfully",
       data: serializeProducts(products),
+      pagination: {
+        currentPage: req.query.page,
+        totalPages,
+        totalItems,
+        intemsPerPage: req.query.limit,
+        hasNextPage,
+        hasPreviousPage,
+      },
     });
   } catch (error) {
     next(error);

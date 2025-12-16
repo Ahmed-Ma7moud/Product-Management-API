@@ -63,18 +63,6 @@ const createSchema = joi.object({
 const updateSchema = joi.object({
   ...base,
 });
-const validateProduct = (data, opts = {}) =>
-  createSchema.validate(data, {
-    abortEarly: false, // validate all fields
-    stripUnknown: true, // remove any unknown fields
-    ...opts,
-  });
 
-const validateProductUpdate = (data, opts = {}) =>
-  updateSchema.validate(data, {
-    abortEarly: false,
-    stripUnknown: true,
-    ...opts,
-  });
 
-module.exports = { validateProduct, validateProductUpdate };
+module.exports = { createSchema, updateSchema };
