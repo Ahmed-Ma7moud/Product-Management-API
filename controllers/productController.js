@@ -1,63 +1,44 @@
 const mongoose = require("mongoose");
 const Product = require("../models/Product");
-const {
-  validateProduct,
-  validateProductUpdate,
-} = require("../validation/porductValidator");
+const AppError = require("../utils/AppError");
 const {
   serializeProduct,
   serializeProducts,
 } = require("../utils/productSerialization");
 
-exports.createProduct = async (req, res) => {
+exports.createProduct = async (req, res, next) => {
   try {
-    // Validate request body
-    const { error, value } = validateProduct(req.body, { abortEarly: false });
-    if (error) {
-      return res.status(400).json({
-        errors: error.details,
-      });
-    }
-    // Create new product
-    const product = new Product(value);
-    await product.save();
+    const product = await Product.create(req.body);
     res.status(201).json({
       success: true,
       message: "Product created successfully",
       data: serializeProduct(product),
     });
   } catch (error) {
-    if (error.errorResponse.code === 11000) {
-      console.error("duplicate sku value", error.keyValue);
-      // Return: 'The username is already taken.'
-    }
-    res.status(500).json({ error: "Server error" });
+    next(error);
   }
 };
 
-exports.getProducts = async (req, res) => {
+exports.getProducts = async (req, res, next) => {
   try {
-    let products;
-    if (req.userRole === "user") {
-      products = await Product.find({ type: "public" });
-    } else {
-      products = await Product.find().select("-__v");
-    }
+    const filter = req.userRole === "user" ? { type: "public" } : {};
+    const products = await Product.find(filter);
+
     res.status(200).json({
       success: true,
       message: "Products retrieved successfully",
       data: serializeProducts(products),
     });
-  } catch (err) {
-    res.status(500).json({ error: "Server error" });
+  } catch (error) {
+    next(error);
   }
 };
 
-exports.getProductById = async (req, res) => {
+exports.getProductById = async (req, res, next) => {
   try {
     let query = {};
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(404).json({ error: "Product not found" });
+      return next(new AppError("Product not found", 404, "NOT_FOUND"));
     }
     query._id = req.params.id;
 
@@ -67,62 +48,80 @@ exports.getProductById = async (req, res) => {
 
     const product = await Product.findOne(query);
     if (!product) {
-      return res.status(404).json({ error: "Product not found" });
+      const details = {
+        resource: "Product",
+        id: req.params.id,
+      };
+      return next(new AppError("Product not found", 404, "NOT_FOUND", details));
     }
     res.status(200).json({
       success: true,
       data: serializeProduct(product),
     });
-  } catch (err) {
-    res.status(500).json({ error: "Server error" });
+  } catch (error) {
+    next(error);
   }
 };
 
-exports.updateProduct = async (req, res) => {
-  try {
-    if (Object.keys(req.body).length === 0) {
-      return res.status(400).json({
-        error: "At least one field must be provided for update",
-      });
-    }
-    if (Object.keys(req.body).includes("sku")) {
-      return res.status(400).json({
-        error: "SKU field is immutable and cannot be updated",
-      });
-    }
-    const { error, value } = validateProductUpdate(req.body);
-    if (error) return res.status(400).json({ error: error.details[0].message });
-
-    const product = await Product.findByIdAndUpdate(req.params.id, value, {
-      new: true,
-    });
-    if (!product) return res.status(404).json({ error: "Product not found" });
-
-    res.status(200).json({
-      success: true,
-      data: serializeProduct(product),
-    });
-  } catch (err) {
-    res.status(500).json({ error: "Server error" });
-  }
-};
-
-exports.deleteProduct = async (req, res) => {
+exports.updateProduct = async (req, res, next) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
-      return res.status(404).json({ error: "Product not found" });
+      return next(new AppError("Product not found", 404, "NOT_FOUND"));
+    }
+
+    if (Object.keys(req.body).length === 0) {
+      return next(
+        new AppError("No data provided for update", 400, "VALIDATION_ERROR")
+      );
+    }
+    if (Object.keys(req.body).includes("sku")) {
+      return next(
+        new AppError("SKU cannot be updated", 400, "VALIDATION_ERROR")
+      );
+    }
+
+    const product = await Product.findByIdAndUpdate(req.params.id, req.body, {
+      new: true,
+      runValidators: true,
+    });
+
+    if (!product) {
+      const details = {
+        resource: "Product",
+        id: req.params.id,
+      };
+      return next(new AppError("Product not found", 404, "NOT_FOUND", details));
+    }
+
+    res.status(200).json({
+      success: true,
+      data: serializeProduct(product),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+exports.deleteProduct = async (req, res, next) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return next(new AppError("Product not found", 404, "NOT_FOUND"));
     }
     const product = await Product.findByIdAndDelete(req.params.id);
     if (!product) {
-      return res.status(404).json({ error: "Product not found" });
+      const details = {
+        resource: "Product",
+        id: req.params.id,
+      };
+      return next(new AppError("Product not found", 404, "NOT_FOUND", details));
     }
     res.status(200).json({ message: "Product deleted successfully" });
-  } catch (err) {
-    res.status(500).json({ error: "Server error" });
+  } catch (error) {
+    next(error);
   }
 };
 
-exports.getProductStats = async (req, res) => {
+exports.getProductStats = async (req, res, next) => {
   try {
     const stats = await Product.aggregate([
       {
@@ -228,7 +227,7 @@ exports.getProductStats = async (req, res) => {
       message: "Statistics retrieved successfully",
       data: result,
     });
-  } catch (err) {
-    return res.status(500).json({ error: "Server error" });
+  } catch (error) {
+    next(error);
   }
 };

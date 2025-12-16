@@ -1,20 +1,21 @@
 const express = require("express");
-const dotenv = require("dotenv");
-const { connectDB } = require("./config/database");
 const productRoutes = require("./routes/productRoutes");
-const app = express();
-dotenv.config();
+const errorHandler = require("./middlewares/errorHandler");
 
-// Connect to database
-connectDB();
+const app = express();
+
+// Global middlewares
 app.use(express.json());
+
+// Home page
 app.get("/", (req, res) => {
-  res.send("Hello");
+  res.send("Hello, this is the Product Management API!");
 });
-// Product routes
+
+// Routes
 app.use("/api/products", productRoutes);
 
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-});
+// Error handler
+app.use(errorHandler);
+
+module.exports = app;

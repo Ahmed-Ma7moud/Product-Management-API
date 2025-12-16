@@ -1,12 +1,31 @@
-exports.authorize = (...roles) => {
+const AppError = require("../utils/AppError");
+
+exports.authorize = (...allowedRoles) => {
   return (req, res, next) => {
     const userRole = req.get("X-User-Role");
-    if (!roles.includes(userRole)) {
-      if (userRole === "user") {
-        return res.status(403).json({ error: "forbidden" });
-      }
-      return res.status(401).json({ error: "Unauthorized: Invalid user role" });
+
+    if (!userRole) {
+      return next(
+        new AppError(
+          "Authentication required",
+          401,
+          "UNAUTHORIZED",
+          "X-User-Role header is missing or invalid"
+        )
+      );
     }
+
+    if (!allowedRoles.includes(userRole)) {
+      return next(
+        new AppError(
+          "You do not have permission to perform this action",
+          403,
+          "FORBIDDEN",
+          "Admin role required for this operation"
+        )
+      );
+    }
+
     req.userRole = userRole;
     next();
   };
