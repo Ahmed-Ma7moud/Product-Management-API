@@ -3,7 +3,7 @@ const productRoutes = require("./routes/productRoutes");
 const errorHandler = require("./middlewares/errorHandler");
 const helmet = require("helmet");
 const morgan = require("morgan");
-const rateLimiter = require("./middlewares/ratelimitMiddleware");
+const rateLimiter = require("./middlewares/rateLimitMiddleware");
 const app = express();
 
 // Global middlewares
