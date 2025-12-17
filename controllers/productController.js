@@ -11,6 +11,7 @@ const { buildPaginationFilter } = require("../utils/paginationFilter");
 exports.createProduct = async (req, res, next) => {
   try {
     const product = await Product.create(req.body);
+    redisClient.del("stats:admin");
     res.status(201).json({
       success: true,
       message: "Product created successfully",
@@ -116,7 +117,7 @@ exports.updateProduct = async (req, res, next) => {
       };
       return next(new AppError("Product not found", 404, "NOT_FOUND", details));
     }
-
+    redisClient.del("stats:admin");
     res.status(200).json({
       success: true,
       data: serializeProduct(product),
@@ -139,6 +140,7 @@ exports.deleteProduct = async (req, res, next) => {
       };
       return next(new AppError("Product not found", 404, "NOT_FOUND", details));
     }
+    redisClient.del("stats:admin");
     res.status(200).json({ message: "Product deleted successfully" });
   } catch (error) {
     next(error);
